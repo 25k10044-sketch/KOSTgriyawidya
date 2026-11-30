@@ -47,7 +47,7 @@ COPY docker/entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN sed -i 's/\r$//' /usr/local/bin/entrypoint.sh \
     && chmod +x /usr/local/bin/entrypoint.sh
 
-# Expose HTTP port 80
-EXPOSE 80
+# Expose HTTP port 3000
+EXPOSE 3000
 
 CMD ["/usr/local/bin/entrypoint.sh"]
