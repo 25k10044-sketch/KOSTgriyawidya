@@ -1,0 +1,18 @@
+@extends('layouts.app')
+
+@section('title', 'Tagihan & verifikasi — Kos Griya Widya 2')
+
+@section('content')
+<div class="page-heading"><div><span class="eyebrow">PEMBAYARAN</span><h1>Tagihan & verifikasi</h1><p>{{ $unpaidCount }} tagihan belum lunas · {{ $pendingProofs }} bukti menunggu tinjauan</p></div><a class="button button-outline" href="{{ route('warden.residents') }}">Penghuni & kamar <span>→</span></a></div>
+<section class="panel generate-panel"><div><span class="eyebrow">TAGIHAN BULANAN</span><h2>Buat tagihan penghuni aktif</h2><p>Nominal mengikuti harga kamar. Setelah tagihan dibuat, penghuni dapat mengunggah bukti di akunnya. Bukti masuk ke daftar verifikasi di bawah ini.</p></div><form method="POST" action="{{ route('warden.bills.generate') }}" class="generate-form">@csrf<label>Bulan<input type="month" name="billing_month" value="{{ now()->format('Y-m') }}" required></label><label>Jatuh tempo<input type="date" name="due_date" value="{{ now()->endOfMonth()->format('Y-m-d') }}" required></label><button class="button button-dark" type="submit">Buat tagihan <span>→</span></button></form></section>
+<section class="panel"><div class="panel-heading"><div><span class="eyebrow">REKAP PEMBAYARAN</span><h2>Tagihan penghuni</h2></div><a class="table-link" href="{{ route('warden.payment-archive') }}">Arsip semua bukti ↗</a></div>
+    @if ($bills->isEmpty())<div class="empty-state"><span>⌁</span><h3>Belum ada tagihan</h3><p>Buat tagihan bulanan untuk penghuni yang aktif.</p></div>@else
+    <div class="table-wrap"><table><thead><tr><th>Penghuni / bulan</th><th>Nominal</th><th>Jatuh tempo</th><th>Status</th><th>Bukti & tindakan</th></tr></thead><tbody>
+    @foreach ($bills as $bill)@php($proof = $bill->proofs->first())
+    <tr><td><strong>{{ $bill->tenant->name }}</strong><small>{{ $bill->billing_month->translatedFormat('F Y') }} · {{ $bill->tenant->phone }}</small></td><td>Rp {{ number_format($bill->amount, 0, ',', '.') }}</td><td>{{ $bill->due_date->format('d/m/Y') }}</td><td><span class="status status-{{ $bill->status }}">{{ ['paid' => 'Lunas', 'pending' => 'Menunggu', 'unpaid' => 'Belum bayar'][$bill->status] ?? $bill->status }}</span>@if ($bill->status !== 'pending' && $proof?->status !== 'pending')<form class="bill-status-form" method="POST" action="{{ route('warden.bills.status', $bill) }}">@csrf @method('PATCH')<select name="status" aria-label="Status pembayaran {{ $bill->tenant->name }} {{ $bill->billing_month->translatedFormat('F Y') }}"><option value="unpaid" @selected($bill->status === 'unpaid')>Belum bayar</option><option value="paid" @selected($bill->status === 'paid')>Lunas</option></select><button class="small-button" type="submit">Simpan</button></form>@endif</td><td>
+        @if ($proof)<a class="table-link" href="{{ route('proof.show', $proof) }}" target="_blank">Lihat bukti ↗</a>@if ($proof->status === 'pending')<form class="review-form" method="POST" action="{{ route('warden.payments.review', $proof) }}">@csrf @method('PATCH')<input name="review_note" placeholder="Catatan jika ditolak"><button name="decision" value="approved" class="approve-button">Setujui</button><button name="decision" value="rejected" class="reject-button">Tolak</button></form>@elseif ($proof->status === 'rejected')<small class="rejection-note">Ditolak{{ $proof->review_note ? ': '.$proof->review_note : '' }}</small>@endif
+        @elseif (in_array($bill->status, ['unpaid', 'pending']))<a class="remind-link" href="{{ route('warden.reminders', $bill->tenant) }}">Ingatkan WA ↗</a>@else<span class="muted">—</span>@endif
+    </td></tr>@endforeach
+    </tbody></table></div><div class="pagination">{{ $bills->links() }}</div>@endif
+</section>
+@endsection
